@@ -1,0 +1,6 @@
+[submodule "libs/lvgl"]
+	path = libs/lvgl
+	url = https://github.com/lvgl/lvgl.git
+[submodule "libs/json"]
+	path = libs/json
+	url = https://github.com/nlohmann/json

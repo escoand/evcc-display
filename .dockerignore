@@ -1,0 +1,6 @@
+.git
+build*
+.cache
+.env
+*.bmp
+*.png

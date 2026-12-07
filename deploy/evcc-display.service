@@ -1,0 +1,31 @@
+[Unit]
+Description=Native evcc LVGL touchscreen dashboard
+Wants=network-online.target
+After=network-online.target systemd-user-sessions.service
+Conflicts=getty@tty1.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=evcc-display
+SupplementaryGroups=video render input
+EnvironmentFile=/etc/evcc-display.env
+ExecStart=/usr/local/bin/evcc-display --url ${EVCC_URL} --loadpoint ${EVCC_LOADPOINT} --drm-device ${EVCC_DRM_DEVICE} --touch-device ${EVCC_TOUCH_DEVICE}
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardOutput=journal
+StandardError=journal
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
