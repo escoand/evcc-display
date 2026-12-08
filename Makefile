@@ -14,14 +14,18 @@ CXXFLAGS ?= -O2 -g
 
 ifeq ($(BACKEND),SDL)
 BUILD_DIR := $(BUILD_ROOT)/sdl
-BACKEND_FLAGS := -DBACKEND_SDL=1 -DBACKEND_DRM=0
+BACKEND_FLAGS := -DBACKEND_SDL=1 -DBACKEND_DRM=0 -DBACKEND_WASM=0
 PACKAGES := libcurl freetype2 sdl2
 else ifeq ($(BACKEND),DRM)
 BUILD_DIR := $(BUILD_ROOT)/drm
-BACKEND_FLAGS := -DBACKEND_SDL=0 -DBACKEND_DRM=1
+BACKEND_FLAGS := -DBACKEND_SDL=0 -DBACKEND_DRM=1 -DBACKEND_WASM=0
 PACKAGES := libcurl freetype2 libdrm
+else ifeq ($(BACKEND),WASM)
+BUILD_DIR := $(BUILD_ROOT)/wasm
+BACKEND_FLAGS := -DBACKEND_SDL=0 -DBACKEND_DRM=0 -DBACKEND_WASM=1
+PACKAGES :=
 else
-$(error BACKEND must be SDL or DRM)
+$(error BACKEND must be SDL, DRM, or WASM)
 endif
 
 LVGL_DIR := libs/lvgl
@@ -35,11 +39,16 @@ endif
 ifeq ($(wildcard $(JSON_DIR)/include/nlohmann/json.hpp),)
 $(error Missing JSON headers; run git submodule update --init --recursive)
 endif
+ifneq ($(BACKEND),WASM)
 ifeq ($(shell $(PKG_CONFIG) --exists $(PACKAGES) && echo yes),)
 $(error Missing development packages; pkg-config requires: $(PACKAGES))
 endif
 PACKAGE_CFLAGS := $(shell $(PKG_CONFIG) --cflags $(PACKAGES))
 PACKAGE_LIBS := $(shell $(PKG_CONFIG) --libs $(PACKAGES))
+else
+PACKAGE_CFLAGS :=
+PACKAGE_LIBS :=
+endif
 endif
 BUILD_CPPFLAGS := $(CPPFLAGS) $(BACKEND_FLAGS) \
 	-DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE -DLV_KCONFIG_IGNORE \
@@ -66,14 +75,21 @@ UI_LIBRARIES := $(CORE_LIBRARY) $(LVGL_LIBRARY)
 BINARIES := $(addprefix $(BUILD_DIR)/,evcc-display model-tests dashboard-tests client-probe)
 
 .PHONY: all preview test test-model test-dashboard test-api test-ui install clean FORCE
+ifeq ($(BACKEND),WASM)
+all: $(BUILD_DIR)/evcc.html
+else
 all: $(BUILD_DIR)/evcc-display
+endif
 
 ifeq ($(BACKEND),SDL)
 preview: $(BUILD_DIR)/evcc-display
 	"$<" --demo
+else ifeq ($(BACKEND),WASM)
+preview: $(BUILD_DIR)/evcc.html
+	@echo 'WASM preview: open $< in a browser or serve via python3 -m http.server -d $(BUILD_DIR)'
 else
 preview:
-	@echo 'Interactive preview requires BACKEND=SDL' >&2; exit 1
+	@echo 'Interactive preview requires BACKEND=SDL or BACKEND=WASM' >&2; exit 1
 endif
 
 FORCE:
@@ -87,7 +103,11 @@ $(ALL_OBJECTS): $(FLAGS_FILE) Makefile
 
 $(BUILD_DIR)/obj/%.o: %.cpp
 	@mkdir -p "$(@D)"
+ifeq ($(BACKEND),WASM)
+	emcc $(BUILD_CPPFLAGS) $(CXXFLAGS) -std=c++17 -Wall -Wextra -Wpedantic -Werror -MD -MP -c "$<" -o "$@"
+else
 	$(CXX) $(BUILD_CPPFLAGS) $(CXXFLAGS) -std=c++17 -Wall -Wextra -Wpedantic -Werror -pthread -MD -MP -c "$<" -o "$@"
+endif
 
 $(BUILD_DIR)/fonts/%.ttf: $(ASSETS_DIR)/fonts/%.ttf
 	@mkdir -p "$(@D)"
@@ -95,7 +115,11 @@ $(BUILD_DIR)/fonts/%.ttf: $(ASSETS_DIR)/fonts/%.ttf
 
 $(BUILD_DIR)/obj/lvgl/%.o: $(LVGL_DIR)/%.c
 	@mkdir -p "$(@D)"
+ifeq ($(BACKEND),WASM)
+	emcc $(BUILD_CPPFLAGS) $(CFLAGS) -std=gnu99 -MD -MP -c "$<" -o "$@"
+else
 	$(CC) $(BUILD_CPPFLAGS) $(CFLAGS) -std=gnu99 -MD -MP -c "$<" -o "$@"
+endif
 
 $(CORE_LIBRARY): $(CORE_OBJECTS)
 	$(RM) "$@"
@@ -107,6 +131,12 @@ $(LVGL_LIBRARY): $(LVGL_OBJECTS)
 
 $(BUILD_DIR)/evcc-display: $(APP_OBJECTS) $(UI_OBJECTS) $(UI_LIBRARIES)
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(BUILD_LDLIBS)
+
+$(BUILD_DIR)/evcc.html: $(APP_OBJECTS) $(UI_OBJECTS) $(UI_LIBRARIES) | $(RUNTIME_FONTS)
+	emcc $(LDFLAGS) -o "$@" $^ $(BUILD_LDLIBS) \
+		-s USE_SDL=2 \
+		--preload-file $(BUILD_DIR)/fonts@/fonts \
+		--shell-file src/index.html
 
 $(BUILD_DIR)/model-tests: $(BUILD_DIR)/obj/tests/model_tests.o $(CORE_LIBRARY)
 	$(CXX) $(LDFLAGS) -o "$@" $^ $(BUILD_LDLIBS)

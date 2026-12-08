@@ -1,13 +1,13 @@
 #include "platform.hpp"
 
 #include <stdexcept>
-#if LV_USE_SDL
+#if BACKEND_SDL || BACKEND_WASM
 #include <SDL2/SDL.h>
 #endif
 
 namespace evcc {
 lv_display_t* create_display(const Options& options) {
-#if LV_USE_SDL
+#if BACKEND_SDL || BACKEND_WASM
     if(!options.drm_device.empty() || !options.touch_device.empty() ||
        options.connector != -1 || options.touch_swap)
         throw std::invalid_argument("DRM/touch options require a DRM build");
@@ -51,7 +51,7 @@ bool display_is_open(lv_display_t* display) {
 }
 
 void save_screenshot(lv_display_t* display, const std::string& path) {
-#if LV_USE_SDL
+#if BACKEND_SDL || BACKEND_WASM
     auto* renderer = static_cast<SDL_Renderer*>(lv_sdl_window_get_renderer(display));
     auto* surface = SDL_CreateRGBSurfaceWithFormat(0, 800, 480, 32, SDL_PIXELFORMAT_ARGB8888);
     if(!surface) throw std::runtime_error(std::string("Screenshot allocation failed: ") + SDL_GetError());
