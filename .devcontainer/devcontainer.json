@@ -1,15 +1,14 @@
 {
   "name": "evcc LVGL native",
   "build": { "dockerfile": "Dockerfile", "context": ".." },
-  "mounts": ["source=evcc-display-build,target=/build,type=volume"],
   "customizations": {
     "vscode": {
       "extensions": ["ms-vscode.cpptools", "ms-vscode.makefile-tools"],
       "settings": {
         "makefile.configureOnOpen": false,
         "makefile.configurations": [
-          { "name": "SDL", "makeArgs": ["BUILD_ROOT=/build"] },
-          { "name": "DRM", "makeArgs": ["BUILD_ROOT=/build", "BACKEND=DRM"] }
+          { "name": "SDL", "makeArgs": [] },
+          { "name": "DRM", "makeArgs": ["BACKEND=DRM"] }
         ]
       }
     }
